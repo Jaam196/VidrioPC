@@ -1,0 +1,15 @@
+name: Pedir una función
+description: Una idea o mejora para VidrioPC
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: ¿Qué te gustaría que hiciera?
+    validations:
+      required: true
+  - type: textarea
+    id: porque
+    attributes:
+      label: ¿Para qué lo usarías?
+      description: Si otro programa ya lo hace, dinos cuál.

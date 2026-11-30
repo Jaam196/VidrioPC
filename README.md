@@ -4,6 +4,20 @@ Personaliza el aspecto de Windows 10/11 desde un solo programa: transparencia, e
 
 Se queda en la bandeja del sistema (junto al reloj) y puede arrancar solo al encender el PC. No se inyecta en el Explorador ni en otros procesos: solo usa funciones públicas de Windows.
 
+![Antes y después: el Explorador de archivos con efecto cristal](docs/antes-despues.png)
+
+**[⬇ Descargar VidrioPC.exe](../../releases/latest)** · gratis · código abierto · sin instalación
+
+## Capturas
+
+| Menú Inicio con cristal y borde de color | Ajustes |
+|---|---|
+| ![Menú Inicio con efecto cristal y borde azul](docs/inicio.png) | ![Ventana de ajustes de VidrioPC](docs/ajustes.png) |
+
+**Barra de tareas** con cristal y borde de color:
+
+![Barra de tareas con efecto cristal y borde azul](docs/barra.png)
+
 ## Descarga
 
 1. Ve a [Releases](../../releases) y descarga `VidrioPC.exe`.
