@@ -15,6 +15,8 @@ namespace VidrioPC
         public Config Cfg;
         public bool Paused;
         public readonly Dictionary<IntPtr, int> Overrides = new Dictionary<IntPtr, int>();
+        /// Ultimo programa con ventana normal que estuvo en primer plano (para el menu del icono)
+        public string LastAppProc = "";
 
         readonly Dictionary<IntPtr, LayerState> layers = new Dictionary<IntPtr, LayerState>();
         readonly Dictionary<IntPtr, string> styled = new Dictionary<IntPtr, string>();
@@ -77,7 +79,8 @@ namespace VidrioPC
                 if (!iconic && Native.IsZoomed(h)) anyMax = true;
                 bool full = Cfg.SkipFullscreen && IsFullscreen(h);
                 if (full && !iconic) anyMax = true;
-                bool excluded = Cfg.Exclusions.Contains(proc);
+                bool excluded = isExplorer ? Cfg.Exclusions.Contains(proc) : !Cfg.Applies(proc);
+                if (h == fg && proc.Length > 0) LastAppProc = proc;
                 Zone z = isExplorer ? Cfg.Explorer : Cfg.Windows;
 
                 // --- opacidad

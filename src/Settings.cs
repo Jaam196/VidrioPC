@@ -408,7 +408,15 @@ namespace VidrioPC
             ZoneBorder(p, cfg.Windows, ref y, "Con 1 px se usa el borde nativo de Windows 11; con más grosor se dibuja alrededor.");
 
             Header(p, "Programas", ref y);
-            Lbl(p, "Excluidos (uno por línea, ej: chrome, obs64)", 16, y, 520); y += 24;
+            Combo(p, "Aplicar a", new string[] { "Todos los programas (menos los excluidos)", "Solo los programas de la lista" },
+                cfg.WindowsMode, ref y, delegate (int v) { cfg.WindowsMode = v; });
+            Lbl(p, "Lista de programas (uno por línea, ej: notepad, spotify)", 16, y, 520); y += 24;
+            TextBox inc = new TextBox(); inc.Multiline = true; inc.ScrollBars = ScrollBars.Vertical;
+            inc.SetBounds(16, y, 512, 70); inc.Text = string.Join("\r\n", cfg.Inclusions.ToArray());
+            inc.TextChanged += delegate { cfg.Inclusions = Config.ParseList(inc.Text); onChange(); };
+            p.Controls.Add(inc); y += 78;
+            Note(p, "Tip: clic derecho en el icono de VidrioPC (junto al reloj) para añadir o quitar el último programa que usaste.", ref y, 44);
+            Lbl(p, "Excluidos: nunca se tocan (uno por línea, ej: chrome, obs64)", 16, y, 520); y += 24;
             TextBox ex = new TextBox(); ex.Multiline = true; ex.ScrollBars = ScrollBars.Vertical;
             ex.SetBounds(16, y, 512, 70); ex.Text = string.Join("\r\n", cfg.Exclusions.ToArray());
             ex.TextChanged += delegate { cfg.Exclusions = Config.ParseList(ex.Text); onChange(); };

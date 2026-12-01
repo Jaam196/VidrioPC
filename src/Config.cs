@@ -90,6 +90,15 @@ namespace VidrioPC
         public int InactiveOpacity = 85;
         public bool SkipFullscreen = true;
         public List<string> Exclusions = new List<string>(new string[] { "mstsc", "vmconnect" });
+        public int WindowsMode = 0;                  // 0 todos menos los excluidos, 1 solo los de la lista
+        public List<string> Inclusions = new List<string>();
+
+        /// ¿Se aplica VidrioPC a las ventanas de este programa? (el Explorador tiene su propia opcion)
+        public bool Applies(string proc)
+        {
+            if (Exclusions.Contains(proc)) return false;
+            return WindowsMode == 0 || Inclusions.Contains(proc) || Rules.ContainsKey(proc);
+        }
         public Dictionary<string, int> Rules = new Dictionary<string, int>();
 
         // Estilo de ventanas (estilo Mica For Everyone / Windhawk)
@@ -163,6 +172,8 @@ namespace VidrioPC
                 case "InactiveOpacity": InactiveOpacity = Int(v, InactiveOpacity, 10, 100); break;
                 case "SkipFullscreen": SkipFullscreen = v == "1"; break;
                 case "Exclusions": Exclusions = ParseList(v); break;
+                case "WindowsMode": WindowsMode = Int(v, WindowsMode, 0, 1); break;
+                case "Inclusions": Inclusions = ParseList(v); break;
                 case "Rules": Rules = ParseRules(v); break;
                 case "Backdrop": Backdrop = Int(v, Backdrop, 0, 4); break;
                 case "ExplorerBackdrop": ExplorerBackdrop = Int(v, ExplorerBackdrop, 0, 4); break;
@@ -215,6 +226,8 @@ namespace VidrioPC
             sb.AppendLine("InactiveOpacity=" + InactiveOpacity);
             sb.AppendLine("SkipFullscreen=" + B(SkipFullscreen));
             sb.AppendLine("Exclusions=" + string.Join(";", Exclusions.ToArray()));
+            sb.AppendLine("WindowsMode=" + WindowsMode);
+            sb.AppendLine("Inclusions=" + string.Join(";", Inclusions.ToArray()));
             List<string> r = new List<string>();
             foreach (KeyValuePair<string, int> kv in Rules) r.Add(kv.Key + ":" + kv.Value);
             sb.AppendLine("Rules=" + string.Join(";", r.ToArray()));

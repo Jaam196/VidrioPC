@@ -1,4 +1,4 @@
-﻿// VidrioPC - icono de la bandeja, atajos de teclado y arranque
+// VidrioPC - icono de la bandeja, atajos de teclado y arranque
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 [assembly: System.Reflection.AssemblyTitle("VidrioPC")]
 [assembly: System.Reflection.AssemblyProduct("VidrioPC")]
-[assembly: System.Reflection.AssemblyVersion("2.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.2.0.0")]
 
 namespace VidrioPC
 {
@@ -28,8 +28,8 @@ namespace VidrioPC
             UnregisterAll();
             uint m = MOD_CTRL | MOD_ALT | MOD_NOREPEAT;
             List<string> failed = new List<string>();
-            if (!Native.RegisterHotKey(Handle, OpUp, MOD_CTRL | MOD_ALT, 0x26)) failed.Add("Ctrl+Alt+â†‘");
-            if (!Native.RegisterHotKey(Handle, OpDown, MOD_CTRL | MOD_ALT, 0x28)) failed.Add("Ctrl+Alt+â†“");
+            if (!Native.RegisterHotKey(Handle, OpUp, MOD_CTRL | MOD_ALT, 0x26)) failed.Add("Ctrl+Alt+↑");
+            if (!Native.RegisterHotKey(Handle, OpDown, MOD_CTRL | MOD_ALT, 0x28)) failed.Add("Ctrl+Alt+↓");
             if (!Native.RegisterHotKey(Handle, OpReset, m, 0x30)) failed.Add("Ctrl+Alt+0");
             if (!Native.RegisterHotKey(Handle, OpSave, m, 0x53)) failed.Add("Ctrl+Alt+S");
             if (!Native.RegisterHotKey(Handle, OpToggle, m, 0x50)) failed.Add("Ctrl+Alt+P");
@@ -68,10 +68,29 @@ namespace VidrioPC
             engine = new Engine(cfg);
 
             ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Items.Add("Ajustesâ€¦", null, delegate { ShowSettings(); });
+            menu.Items.Add("Ajustes…", null, delegate { ShowSettings(); });
             pauseItem = new ToolStripMenuItem("Pausar", null, delegate { TogglePause(); });
             menu.Items.Add(pauseItem);
             menu.Items.Add(new ToolStripSeparator());
+            // Añadir / quitar de un clic el ultimo programa que se uso
+            ToolStripMenuItem includeItem = new ToolStripMenuItem("", null, delegate { SetAppRule(engine.LastAppProc, true); });
+            ToolStripMenuItem excludeItem = new ToolStripMenuItem("", null, delegate { SetAppRule(engine.LastAppProc, false); });
+            menu.Items.Add(includeItem);
+            menu.Items.Add(excludeItem);
+            ToolStripSeparator appSep = new ToolStripSeparator();
+            menu.Items.Add(appSep);
+            menu.Opening += delegate
+            {
+                string p = engine.LastAppProc;
+                bool has = p.Length > 0;
+                includeItem.Visible = excludeItem.Visible = appSep.Visible = has;
+                if (!has) return;
+                bool on = cfg.Applies(p);
+                includeItem.Text = "Hacer transparente «" + p + "»";
+                excludeItem.Text = "No tocar «" + p + "»";
+                includeItem.Checked = on;
+                excludeItem.Checked = !on;
+            };
             menu.Items.Add("Salir", null, delegate { Quit(); });
 
             tray = new NotifyIcon();
@@ -150,6 +169,28 @@ namespace VidrioPC
             current.Reopen += delegate { current.SaveAndClose(); ShowSettings(); };
             settings.Show();
             settings.Activate();
+        }
+
+        /// Incluye o excluye un programa desde el menu del icono y guarda.
+        void SetAppRule(string proc, bool include)
+        {
+            if (proc.Length == 0) return;
+            if (include)
+            {
+                cfg.Exclusions.Remove(proc);
+                if (cfg.WindowsMode == 1 && !cfg.Inclusions.Contains(proc)) cfg.Inclusions.Add(proc);
+            }
+            else
+            {
+                cfg.Inclusions.Remove(proc);
+                cfg.Rules.Remove(proc);
+                if (!cfg.Exclusions.Contains(proc)) cfg.Exclusions.Add(proc);
+            }
+            try { cfg.Save(); } catch { }
+            Step();
+            tray.ShowBalloonTip(2000, "VidrioPC", include ? "Ahora se aplica a «" + proc + "»" : "Ya no se toca «" + proc + "»", ToolTipIcon.Info);
+            // Si la ventana de ajustes esta abierta, se reabre para mostrar las listas al dia
+            if (settings != null && !settings.IsDisposed) { settings.SaveAndClose(); ShowSettings(); }
         }
 
         void TogglePause()
@@ -243,7 +284,7 @@ namespace VidrioPC
                     if (Array.IndexOf(args, "--tray") < 0)
                     {
                         try { using (EventWaitHandle ev = EventWaitHandle.OpenExisting(TrayApp.ShowEventName)) ev.Set(); }
-                        catch { MessageBox.Show("VidrioPC ya se estÃ¡ ejecutando. BÃºscalo en la bandeja del sistema (junto al reloj).", "VidrioPC"); }
+                        catch { MessageBox.Show("VidrioPC ya se está ejecutando. Búscalo en la bandeja del sistema (junto al reloj).", "VidrioPC"); }
                     }
                     return;
                 }
