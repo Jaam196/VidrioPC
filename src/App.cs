@@ -1,4 +1,4 @@
-// VidrioPC - icono de la bandeja, atajos de teclado y arranque
+﻿// VidrioPC - icono de la bandeja, atajos de teclado y arranque
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 [assembly: System.Reflection.AssemblyTitle("VidrioPC")]
 [assembly: System.Reflection.AssemblyProduct("VidrioPC")]
-[assembly: System.Reflection.AssemblyVersion("2.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.1.0.0")]
 
 namespace VidrioPC
 {
@@ -28,8 +28,8 @@ namespace VidrioPC
             UnregisterAll();
             uint m = MOD_CTRL | MOD_ALT | MOD_NOREPEAT;
             List<string> failed = new List<string>();
-            if (!Native.RegisterHotKey(Handle, OpUp, MOD_CTRL | MOD_ALT, 0x26)) failed.Add("Ctrl+Alt+↑");
-            if (!Native.RegisterHotKey(Handle, OpDown, MOD_CTRL | MOD_ALT, 0x28)) failed.Add("Ctrl+Alt+↓");
+            if (!Native.RegisterHotKey(Handle, OpUp, MOD_CTRL | MOD_ALT, 0x26)) failed.Add("Ctrl+Alt+â†‘");
+            if (!Native.RegisterHotKey(Handle, OpDown, MOD_CTRL | MOD_ALT, 0x28)) failed.Add("Ctrl+Alt+â†“");
             if (!Native.RegisterHotKey(Handle, OpReset, m, 0x30)) failed.Add("Ctrl+Alt+0");
             if (!Native.RegisterHotKey(Handle, OpSave, m, 0x53)) failed.Add("Ctrl+Alt+S");
             if (!Native.RegisterHotKey(Handle, OpToggle, m, 0x50)) failed.Add("Ctrl+Alt+P");
@@ -68,7 +68,7 @@ namespace VidrioPC
             engine = new Engine(cfg);
 
             ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Items.Add("Ajustes…", null, delegate { ShowSettings(); });
+            menu.Items.Add("Ajustesâ€¦", null, delegate { ShowSettings(); });
             pauseItem = new ToolStripMenuItem("Pausar", null, delegate { TogglePause(); });
             menu.Items.Add(pauseItem);
             menu.Items.Add(new ToolStripSeparator());
@@ -243,7 +243,7 @@ namespace VidrioPC
                     if (Array.IndexOf(args, "--tray") < 0)
                     {
                         try { using (EventWaitHandle ev = EventWaitHandle.OpenExisting(TrayApp.ShowEventName)) ev.Set(); }
-                        catch { MessageBox.Show("VidrioPC ya se está ejecutando. Búscalo en la bandeja del sistema (junto al reloj).", "VidrioPC"); }
+                        catch { MessageBox.Show("VidrioPC ya se estÃ¡ ejecutando. BÃºscalo en la bandeja del sistema (junto al reloj).", "VidrioPC"); }
                     }
                     return;
                 }
