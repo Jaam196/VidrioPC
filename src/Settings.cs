@@ -18,7 +18,7 @@ namespace VidrioPC
         static readonly string[] Modes = { "Normal (sin cambios)", "Transparente", "Desenfoque (blur)", "Acrílico", "Color sólido" };
         static readonly string[] Backdrops = { "No cambiar", "Ninguno", "Mica", "Acrílico", "Mica alternativo (Tabbed)" };
         static readonly string[] CornerNames = { "Por defecto", "Cuadradas", "Redondeadas", "Redondeadas pequeñas" };
-        static readonly string[] Sections = { "Barra de tareas", "Menú Inicio", "Explorador", "Ventanas", "Estilo de ventanas", "Sistema (Windows)", "General" };
+        static readonly string[] Sections = { "Barra de tareas", "Menú Inicio", "Explorador", "Ventanas", "Fondos de imagen", "Estilo de ventanas", "Sistema (Windows)", "General" };
 
         readonly ListBox nav = new ListBox();
         readonly List<Panel> pages = new List<Panel>();
@@ -46,7 +46,7 @@ namespace VidrioPC
 
             Panel host = new Panel(); host.SetBounds(210, 10, 580, 515); host.BorderStyle = BorderStyle.FixedSingle;
             Controls.Add(host);
-            Panel[] built = { BuildTaskbar(), BuildStart(), BuildExplorer(), BuildWindows(), BuildStyle(), BuildSystem(), BuildGeneral() };
+            Panel[] built = { BuildTaskbar(), BuildStart(), BuildExplorer(), BuildWindows(), BuildBackgrounds(), BuildStyle(), BuildSystem(), BuildGeneral() };
             foreach (Panel p in built)
             {
                 p.Dock = DockStyle.Fill; p.AutoScroll = true; p.Visible = false;
@@ -199,35 +199,19 @@ namespace VidrioPC
         void ZoneBackground(Control p, Zone z, ref int y, string note)
         {
             Header(p, "Fondo", ref y);
-            List<Control> colorCtl = new List<Control>(), imgCtl = new List<Control>(), blurCtl = new List<Control>(), tintCtl = new List<Control>();
+            List<Control> colorCtl = new List<Control>(), blurCtl = new List<Control>(), tintCtl = new List<Control>();
             ComboBox type = Combo(p, "Tipo de fondo", Gfx.BgNames, z.Bg, ref y, delegate (int v) { z.Bg = v; });
 
             colorCtl.AddRange(ColorPick(p, "Color de fondo", z.BgColor, ref y, delegate (uint v) { z.BgColor = v; }));
 
-            Label il = Lbl(p, "Imagen", 16, y + 4, 210);
-            TextBox path = new TextBox(); path.ReadOnly = true; path.Text = z.Image; path.SetBounds(228, y, 200, 26);
-            Button browse = new Button(); browse.Text = "Elegir…"; browse.SetBounds(434, y - 2, 94, 30);
-            browse.Click += delegate
-            {
-                using (OpenFileDialog d = new OpenFileDialog())
-                {
-                    d.Title = "Elige una imagen de fondo";
-                    d.Filter = "Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.webp|Todos los archivos|*.*";
-                    if (z.Image.Length > 0) try { d.InitialDirectory = Path.GetDirectoryName(z.Image); } catch { }
-                    if (d.ShowDialog(this) != DialogResult.OK) return;
-                    Gfx.Forget(d.FileName);
-                    if (Gfx.Load(d.FileName) == null) { Gfx.Forget(d.FileName); MessageBox.Show(this, "No se pudo abrir esa imagen.", "VidrioPC"); return; }
-                    z.Image = d.FileName; path.Text = d.FileName;
-                    onChange();
-                }
-            };
+            // El boton de imagen esta SIEMPRE activo: al elegir una, el tipo pasa solo a "Imagen".
+            Lbl(p, "Imagen de fondo", 16, y + 4, 210);
+            TextBox path = new TextBox(); path.ReadOnly = true; path.Text = z.Image; path.SetBounds(228, y, 170, 26);
+            Button browse = new Button(); browse.Text = "Elegir imagen…"; browse.SetBounds(404, y - 2, 124, 30);
+            browse.Click += delegate { PickImage(z); };
             p.Controls.Add(path); p.Controls.Add(browse);
-            imgCtl.Add(il); imgCtl.Add(path); imgCtl.Add(browse);
             y += 38;
-            int fy = y;
             ComboBox fitCb = Combo(p, "Ajuste de la imagen", Gfx.FitNames, z.Fit, ref y, delegate (int v) { z.Fit = v; });
-            imgCtl.Add(fitCb);
-            foreach (Control c in p.Controls) if (c is Label && c.Top == fy + 4) imgCtl.Add(c);
 
             blurCtl.Add(Slider(p, "Desenfoque", 0, 100, z.Blur, ref y, delegate (int v) { z.Blur = v; }));
 
@@ -238,17 +222,116 @@ namespace VidrioPC
 
             Action refresh = delegate
             {
-                EnableAll(colorCtl, z.Bg == 1); EnableAll(imgCtl, z.Bg == 2);
+                EnableAll(colorCtl, z.Bg == 1);
                 EnableAll(blurCtl, z.Bg == 3); EnableAll(tintCtl, z.Bg >= 2);
             };
             type.SelectedIndexChanged += delegate
             {
                 // Si la zona esta al 100 % el fondo no se veria: bajamos un poco la opacidad
-                if (z.Bg > 0 && z.Opacity > 90 && z != cfg.Windows) z.Opacity = 75;
+                if (!syncing && z.Bg > 0) LowerOpacityFor(z);
                 refresh();
+                if (!syncing) SyncAll();
             };
             refresh();
+            // Mantener esta pagina al dia si la imagen se cambia desde "Fondos de imagen"
+            syncs.Add(delegate
+            {
+                if (type.SelectedIndex != z.Bg) type.SelectedIndex = z.Bg;
+                if (fitCb.SelectedIndex != z.Fit) fitCb.SelectedIndex = z.Fit;
+                path.Text = z.Image;
+                refresh();
+            });
             Note(p, note, ref y, 44);
+        }
+
+        // ---- imagenes: compartido por las paginas de cada zona y por "Fondos de imagen"
+        readonly List<Action> syncs = new List<Action>();
+        bool syncing;
+        void SyncAll()
+        {
+            if (syncing) return;
+            syncing = true;
+            try { foreach (Action a in syncs) a(); } finally { syncing = false; }
+        }
+
+        void LowerOpacityFor(Zone z)
+        {
+            if (z == cfg.Windows) { z.Enabled = true; if (z.Opacity > 95) z.Opacity = 90; if (cfg.InactiveOpacity > 90) cfg.InactiveOpacity = 85; }
+            else { z.Enabled = true; if (z.Opacity > 90) z.Opacity = 75; }
+        }
+
+        /// Abre el selector de imagen; si se elige una, la zona pasa a fondo "Imagen".
+        bool PickImage(Zone z)
+        {
+            using (OpenFileDialog d = new OpenFileDialog())
+            {
+                d.Title = "Elige una imagen de fondo";
+                d.Filter = "Imágenes|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|Todos los archivos|*.*";
+                try
+                {
+                    d.InitialDirectory = z.Image.Length > 0 ? Path.GetDirectoryName(z.Image)
+                                                            : Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+                }
+                catch { }
+                if (d.ShowDialog(this) != DialogResult.OK) return false;
+                Gfx.Forget(d.FileName);
+                if (Gfx.Load(d.FileName) == null)
+                {
+                    Gfx.Forget(d.FileName);
+                    MessageBox.Show(this, "No se pudo abrir esa imagen. Prueba con un archivo JPG, PNG o BMP.", "VidrioPC");
+                    return false;
+                }
+                z.Image = d.FileName; z.Bg = 2;
+                LowerOpacityFor(z);
+                SyncAll();
+                onChange();
+                return true;
+            }
+        }
+
+        Panel BuildBackgrounds()
+        {
+            Panel p = Page(); int y = 8;
+            Note(p, "Elige una foto para cada parte. Se pone detrás y se ve a través de la transparencia " +
+                    "(VidrioPC baja un poco la opacidad automáticamente para que se vea).", ref y, 44);
+            ImageRow(p, "Barra de tareas", cfg.Taskbar, ref y);
+            ImageRow(p, "Menú Inicio", cfg.Start, ref y);
+            ImageRow(p, "Explorador de archivos", cfg.Explorer, ref y);
+            ImageRow(p, "Demás ventanas", cfg.Windows, ref y);
+            Note(p, "Más opciones (desenfoque, capa de color, borde) en la página de cada parte.", ref y, 24);
+            return p;
+        }
+
+        void ImageRow(Control p, string title, Zone z, ref int y)
+        {
+            Header(p, title, ref y);
+            PictureBox pb = new PictureBox(); pb.SetBounds(16, y, 160, 90);
+            pb.SizeMode = PictureBoxSizeMode.Zoom; pb.BorderStyle = BorderStyle.FixedSingle; pb.BackColor = Color.FromArgb(32, 32, 32);
+            pb.Cursor = Cursors.Hand;
+            Label state = Lbl(p, "", 190, y, 340); state.Height = 24;
+            Button pick = new Button(); pick.Text = "Elegir imagen…"; pick.SetBounds(190, y + 28, 150, 32);
+            Button clear = new Button(); clear.Text = "Quitar"; clear.SetBounds(346, y + 28, 90, 32);
+            ComboBox fit = new ComboBox(); fit.DropDownStyle = ComboBoxStyle.DropDownList; fit.Items.AddRange(Gfx.FitNames);
+            fit.SelectedIndex = z.Fit; fit.SetBounds(190, y + 66, 150, 26);
+            p.Controls.Add(pb); p.Controls.Add(pick); p.Controls.Add(clear); p.Controls.Add(fit);
+
+            Action show = delegate
+            {
+                bool has = z.Bg == 2 && z.Image.Length > 0 && File.Exists(z.Image);
+                pb.Image = has ? Gfx.Load(z.Image) : null;
+                state.Text = has ? Path.GetFileName(z.Image) : "Sin imagen";
+                state.ForeColor = has ? SystemColors.ControlText : SystemColors.GrayText;
+                clear.Enabled = has;
+                if (fit.SelectedIndex != z.Fit) fit.SelectedIndex = z.Fit;
+            };
+            syncs.Add(show);
+            show();
+
+            pick.Click += delegate { PickImage(z); };
+            pb.Click += delegate { PickImage(z); };
+            clear.Click += delegate { z.Bg = 0; SyncAll(); onChange(); };
+            fit.SelectedIndexChanged += delegate { if (!syncing) { z.Fit = fit.SelectedIndex; SyncAll(); onChange(); } };
+            y += 104;
         }
 
         void ZoneBorder(Control p, Zone z, ref int y, string note)
@@ -263,8 +346,9 @@ namespace VidrioPC
         void ZoneOpacity(Control p, Zone z, string what, ref int y)
         {
             Header(p, "Transparencia", ref y);
-            Check(p, what, z.Enabled, ref y, delegate (bool v) { z.Enabled = v; });
-            Slider(p, "Opacidad", 10, 100, z.Opacity, ref y, delegate (int v) { z.Opacity = v; });
+            CheckBox c = Check(p, what, z.Enabled, ref y, delegate (bool v) { z.Enabled = v; });
+            TrackBar t = Slider(p, "Opacidad", 10, 100, z.Opacity, ref y, delegate (int v) { z.Opacity = v; });
+            syncs.Add(delegate { c.Checked = z.Enabled; t.Value = Math.Max(10, Math.Min(100, z.Opacity)); });
         }
 
         const string BgNote = "El fondo se pone detrás y se ve a través de la transparencia: cuanto menor sea la opacidad, más se ve.";
@@ -315,9 +399,10 @@ namespace VidrioPC
         {
             Panel p = Page(); int y = 8;
             Header(p, "Transparencia", ref y);
-            Check(p, "Hacer transparentes las ventanas de los programas", cfg.Windows.Enabled, ref y, delegate (bool v) { cfg.Windows.Enabled = v; });
-            Slider(p, "Ventana activa", 10, 100, cfg.Windows.Opacity, ref y, delegate (int v) { cfg.Windows.Opacity = v; });
-            Slider(p, "Ventanas en segundo plano", 10, 100, cfg.InactiveOpacity, ref y, delegate (int v) { cfg.InactiveOpacity = v; });
+            CheckBox we = Check(p, "Hacer transparentes las ventanas de los programas", cfg.Windows.Enabled, ref y, delegate (bool v) { cfg.Windows.Enabled = v; });
+            TrackBar wa = Slider(p, "Ventana activa", 10, 100, cfg.Windows.Opacity, ref y, delegate (int v) { cfg.Windows.Opacity = v; });
+            TrackBar wi = Slider(p, "Ventanas en segundo plano", 10, 100, cfg.InactiveOpacity, ref y, delegate (int v) { cfg.InactiveOpacity = v; });
+            syncs.Add(delegate { we.Checked = cfg.Windows.Enabled; wa.Value = cfg.Windows.Opacity; wi.Value = cfg.InactiveOpacity; });
             Check(p, "No tocar juegos / vídeos en pantalla completa", cfg.SkipFullscreen, ref y, delegate (bool v) { cfg.SkipFullscreen = v; });
             ZoneBackground(p, cfg.Windows, ref y, BgNote);
             ZoneBorder(p, cfg.Windows, ref y, "Con 1 px se usa el borde nativo de Windows 11; con más grosor se dibuja alrededor.");
